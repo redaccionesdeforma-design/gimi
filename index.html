@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de Supervivencia Vial</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de la biblioteca de iconos Lucide -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        /* Estilo para la aguja del velocímetro (Ya no se usa, pero se deja por si se re-integra) */
+        #needle {
+            width: 2px;
+            height: 5.5rem; /* 88px */
+            background-color: #1f2937; /* gray-800 */
+            position: absolute;
+            bottom: 0.5rem; /* 8px */
+            left: 50%;
+            transform-origin: bottom;
+            transition: transform 0.5s ease-in-out;
+            transform: translateX(-50%) rotate(-90deg); /* Inicia en 0% */
+            border-radius: 2px 2px 0 0;
+            z-index: 10;
+        }
+        /* Estilo para el fondo del velocímetro con gradiente (Ya no se usa) */
+        #gauge-bg {
+            background: conic-gradient(
+                from 0.75turn at 50% 100%,
+                #ef4444 0%,  /* red-500 */
+                #f87171 25%, /* red-400 */
+                #facc15 50%, /* yellow-400 */
+                #a3e635 75%, /* lime-400 */
+                #22c55e 100% /* green-500 */
+            );
+        }
+    </style>
+</head>
+<body class="font-sans bg-gradient-to-br from-blue-100 via-cyan-200 to-teal-200 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-blue-900">Simulador de Supervivencia Vial</h1>
+            <p class="text-lg text-blue-800 mt-2">Entendiendo la fragilidad humana en el sistema vial.</p>
+        </header>
+
+        <main class="grid md:grid-cols-2 gap-8">
+            
+            <!-- Columna de Formulario -->
+            <div class="bg-white/80 backdrop-blur-md rounded-2xl shadow-xl p-6 md:p-8 ring-1 ring-black/5">
+                <h2 class="text-2xl font-semibold text-blue-900 mb-6 flex items-center">
+                    <i data-lucide="user-check" class="mr-2 text-blue-700"></i>
+                    Define el Actor Vial
+                </h2>
+                <form id="vial-form" class="space-y-4">
+                    
+                    <div>
+                        <label for="age" class="block text-sm font-medium text-gray-700">Edad (años)</label>
+                        <input type="number" id="age" name="age" min="1" max="100" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label for="gender" class="block text-sm font-medium text-gray-700">Género</label>
+                        <select id="gender" name="gender" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <option value="masculino">Masculino</option>
+                            <option value="femenino">Femenino</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="health" class="block text-sm font-medium text-gray-700">Condiciones de Salud</label>
+                        <select id="health" name="health" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <option value="buena">Buena (Sin condiciones)</option>
+                            <option value="regular">Regular (Condiciones menores)</option>
+                            <option value="mala">Mala (Condiciones crónicas)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="disability" class="block text-sm font-medium text-gray-700">Discapacidad</label>
+                        <select id="disability" name="disability" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <option value="ninguna">Ninguna</option>
+                            <option value="fisica">Física (Movilidad)</option>
+                            <option value="sensorial">Sensorial (Vista/Oído)</option>
+                            <option value="cognitiva">Cognitiva</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="mode" class="block text-sm font-medium text-gray-700">Modo de Movilización</label>
+                        <select id="mode" name="mode" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <option value="peaton">Peatón</option>
+                            <option value="bicicleta">Bicicleta</option>
+                            <option value="patineta">Patineta Eléctrica</option>
+                            <option value="motocicleta">Motocicleta</option>
+                            <option value="automovil">Automóvil</option>
+                            <option value="silla_ruedas">Silla de Ruedas</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg shadow-lg hover:bg-blue-700 transition-all duration-300 transform hover:scale-105 flex items-center justify-center">
+                        <i data-lucide="activity" class="mr-2"></i>
+                        Calcular Probabilidad Comparativa
+                    </button>
+                </form>
+            </div>
+
+            <!-- Columna de Resultados (Comparativa) -->
+            <div id="results-area" class="bg-white/80 backdrop-blur-md rounded-2xl shadow-xl p-6 md:p-8 ring-1 ring-black/5 hidden">
+                <h2 class="text-2xl font-semibold text-blue-900 mb-6 text-center">
+                    Análisis Comparativo de Supervivencia
+                </h2>
+                
+                <!-- Cuadrícula de Comparación -->
+                <div id="comparison-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                    <!-- Las tarjetas de resultados se insertarán aquí -->
+                </div>
+
+                <!-- Explicación General -->
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-lg">
+                    <h3 class="text-lg font-semibold text-blue-800 mb-2">Análisis de Resiliencia Personal</h3>
+                    <p id="survival-explanation" class="text-sm text-blue-900">
+                        Tu perfil personal influye en tu capacidad de sobrevivir a un trauma.
+                    </p>
+                </div>
+            </div>
+        </main>
+
+        <!-- Botón del Chat IA -->
+        <footer class="text-center mt-12">
+            <button id="chat-button" class="bg-teal-500 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-teal-600 transition-all duration-300 transform hover:scale-105 flex items-center justify-center mx-auto">
+                <i data-lucide="message-circle" class="mr-2"></i>
+                Charla con Agente IA Sobrevivencia
+            </button>
+        </footer>
+    </div>
+
+    <!-- Modal del Chat IA (Sin cambios) -->
+    <div id="chat-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 relative animate-fade-in">
+            <button id="close-modal" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-2xl font-bold text-blue-900 mb-4">Agente IA de Supervivencia</h2>
+            <div class="space-y-4 text-gray-700">
+                <p class="font-semibold text-teal-700">¡Hola! Estoy aquí para explicarte el enfoque de "Sistema Seguro".</p>
+                
+                <div>
+                    <h3 class="font-bold text-blue-800">1. El Enfoque de Sistema Seguro</h3>
+                    <p>El "Sistema Seguro" es una filosofía de seguridad vial que cambia la responsabilidad. En lugar de culpar únicamente al conductor por un error, asume que <strong>los seres humanos cometen errores</strong>.</p>
+                    <p>El objetivo es diseñar un sistema de transporte (vías, vehículos, velocidades) que sea tan seguro que, incluso si ocurre un error humano, este no resulte en una muerte o una lesión grave.</p>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-blue-800">2. La Fragilidad Humana</h3>
+                    <p>El pilar de este enfoque es la <strong>fragilidad humana</strong>. Nuestro cuerpo simplemente no está diseñado para soportar las altas fuerzas de energía cinética que se liberan en un choque.</p>
+                    <p>Un peatón golpeado por un auto a 30 km/h tiene un 90% de probabilidad de sobrevivir. Si el auto va a 50 km/h, esa probabilidad cae a menos del 50%. El sistema debe estar diseñado para proteger esta fragilidad.</p>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-blue-800">3. Diferencias Anatómicas y Vulnerabilidad</h3>
+                    <p>La fragilidad no es igual para todos, y aquí es donde las diferencias anatómicas son cruciales:</p>
+                    <ul class="list-disc list-inside ml-4 space-y-1 mt-2">
+                        <li><strong>Niños:</strong> Tienen cabezas proporcionalmente más grandes y huesos menos densos, haciéndolos más susceptibles a lesiones graves en la cabeza y el torso.</li>
+                        <li><strong>Adultos Mayores:</strong> La densidad ósea disminuye (osteoporosis) y la fragilidad general aumenta. Tienen una capacidad mucho menor para recuperarse de lesiones graves.</li>
+                        <li><strong>Género:</strong> Existen diferencias en la densidad ósea y la distribución de la masa muscular que pueden influir en los tipos de lesiones sufridas en tipos de choques específicos.</li>
+                        <li><strong>Masa Corporal:</strong> Un actor vial con menos masa (un ciclista) absorbe de forma devastadora la energía de un vehículo con mucha más masa (un camión).</li>
+                    </ul>
+                    <p class="mt-2">Por eso, un "Sistema Seguro" exige velocidades más bajas donde interactúan vehículos pesados y usuarios vulnerables (peatones, ciclistas), y diseña vehículos e infraestructura que perdonen los errores y protejan al más frágil.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inicializar iconos
+        lucide.createIcons();
+
+        // --- Selectores de Elementos ---
+        const form = document.getElementById('vial-form');
+        const resultsArea = document.getElementById('results-area');
+        const comparisonGrid = document.getElementById('comparison-grid');
+        const explanationText = document.getElementById('survival-explanation');
+        
+        const chatButton = document.getElementById('chat-button');
+        const chatModal = document.getElementById('chat-modal');
+        const closeModal = document.getElementById('close-modal');
+
+        // --- Lógica de Ponderación (Heurística) ---
+        
+        // Vulnerabilidad base del modo de transporte (qué tan protegido estás)
+        const modeVulnerability = {
+            peaton: 90,
+            silla_ruedas: 95,
+            bicicleta: 80,
+            patineta: 85,
+            motocicleta: 70,
+            automovil: 10 
+        };
+
+        // Impacto base (proxy de MASA) del vehículo de colisión
+        const vehicleImpactMass = {
+            bicicleta: 10,
+            patineta: 15,
+            motocicleta: 30,
+            automovil: 60,
+            bus: 85,
+            camion: 100
+        };
+
+        // Iconos para las tarjetas
+        const vehicleIcons = {
+            bicicleta: 'bike',
+            patineta: 'move', // No hay icono de patineta, usamos 'move'
+            motocicleta: 'bike', // No hay icono de moto, usamos 'bike'
+            automovil: 'car',
+            bus: 'bus',
+            camion: 'truck'
+        };
+
+        // Nombres para las tarjetas
+        const vehicleNames = {
+            bicicleta: 'Bicicleta',
+            patineta: 'Patineta Eléctrica',
+            motocicleta: 'Motocicleta',
+            automovil: 'Automóvil',
+            bus: 'Bus / Autobús',
+            camion: 'Camión'
+        };
+
+        // Velocidades a probar
+        const speedsToTest = [20, 40, 60, 80];
+
+        // --- Manejador del Formulario ---
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+
+            // 1. Calcular modificador de resiliencia personal (constante para todos los cálculos)
+            let resilienceModifier = 1.0; // 100% de resiliencia
+            let generalExplanation = [];
+            
+            const age = parseInt(data.age);
+            if (age < 10 || age > 65) {
+                resilienceModifier -= 0.3; // 30% menos resiliente
+                generalExplanation.push(`La edad (${age} años) es un factor crítico, ya que la resiliencia física es menor en los extremos de la vida.`);
+            } else if (age < 18 || age > 50) {
+                resilienceModifier -= 0.1;
+            }
+
+            if (data.health === 'mala') {
+                resilienceModifier -= 0.4;
+                generalExplanation.push(`Las <strong>condiciones de salud malas</strong> reducen drásticamente la capacidad del cuerpo para sobrevivir y recuperarse del trauma.`);
+            } else if (data.health === 'regular') {
+                resilienceModifier -= 0.2;
+            }
+
+            if (data.disability !== 'ninguna') {
+                resilienceModifier -= 0.25;
+                generalExplanation.push(`Una <strong>discapacidad ${data.disability}</strong> puede afectar la capacidad de reacción y la resiliencia física general.`);
+            }
+
+            if(generalExplanation.length === 0) {
+                generalExplanation.push("Tu perfil de edad y salud se considera resiliente, lo cual es un factor positivo en caso de trauma.");
+            }
+            
+            // Actualizar la explicación general
+            explanationText.innerHTML = generalExplanation.join(' ');
+            
+            // 2. Limpiar la cuadrícula anterior
+            comparisonGrid.innerHTML = '';
+            
+            // 3. Iterar por cada vehículo contra el que se colisiona
+            for (const vehicleName in vehicleImpactMass) {
+                let vehicleResults = [];
+                
+                // 4. Iterar por cada velocidad
+                for (const speed of speedsToTest) {
+                    const percentage = calculateSurvival(data.mode, vehicleName, speed, resilienceModifier);
+                    vehicleResults.push({ speed, percentage });
+                }
+                
+                // 5. Crear la tarjeta de resultados para este vehículo
+                const cardHTML = createVehicleCard(vehicleName, vehicleResults);
+                comparisonGrid.innerHTML += cardHTML;
+            }
+            
+            // 6. Mostrar el área de resultados e inicializar iconos
+            resultsArea.classList.remove('hidden');
+            lucide.createIcons();
+        });
+
+        // --- Función de Cálculo de Supervivencia ---
+        function calculateSurvival(userMode, vehicleName, speed, resilienceModifier) {
+            let survival = 100;
+            
+            const userVulnerability = modeVulnerability[userMode];
+            const impactMass = vehicleImpactMass[vehicleName];
+            
+            // Fórmula heurística: Energía Cinética (proporcional a masa * velocidad^2)
+            // Dividimos por un factor grande para escalarlo a un "índice de riesgo"
+            // La velocidad se divide por 10 para que 80km/h sea (8^2) = 64, no (80^2) = 6400
+            let kineticEnergyRisk = (impactMass * Math.pow(speed / 10, 2)) / 10;
+            
+            // Protección del usuario (100 - vulnerabilidad)
+            let userProtection = 100 - userVulnerability;
+            
+            // El riesgo neto es la energía del impacto menos la protección del usuario
+            // Multiplicamos la protección por un factor para que sea significativa
+            let netRisk = kineticEnergyRisk - (userProtection * 2); 
+            
+            // La supervivencia es 100 menos el riesgo neto
+            survival = 100 - netRisk;
+            
+            // Casos especiales
+            // 1. Colisión de masa similar (ej. Bici vs Bici)
+            if (userMode === vehicleName) {
+                 survival = 95 - (speed / 3); // Alto, pero la velocidad aún daña
+            }
+            // 2. Usuario está en un auto (muy protegido)
+            else if (userMode === 'automovil') {
+                if (vehicleImpactMass[vehicleName] < 50) { // vs Bici, Moto
+                    survival = 99 - (speed / 10); // Muy seguro
+                } else { // vs Auto, Bus, Camión
+                    survival = 95 - (kineticEnergyRisk / 20); // Aún seguro, pero la energía importa
+                }
+            }
+            
+            // Aplicar el modificador de resiliencia personal
+            // Se aplica más fuertemente a supervivencias medias/bajas
+            survival = survival * Math.max(0.1, resilienceModifier);
+            
+            // Limpiar y redondear
+            return Math.max(0, Math.min(100, Math.round(survival)));
+        }
+
+        // --- Función para crear HTML de la Tarjeta ---
+        function createVehicleCard(vehicleName, results) {
+            const icon = vehicleIcons[vehicleName];
+            const name = vehicleNames[vehicleName];
+            
+            let resultsHTML = results.map(r => `
+                <div class="flex justify-between items-center text-sm py-1 border-b border-gray-200 last:border-b-0">
+                    <span class="text-gray-600">${r.speed} km/h:</span>
+                    <span class="font-bold text-lg" style="color: ${getSurvivalColor(r.percentage)}">
+                        ${r.percentage}%
+                    </span>
+                </div>
+            `).join('');
+
+            return `
+                <div class="bg-gray-50 rounded-lg shadow-md p-4 ring-1 ring-black/5">
+                    <h3 class="text-lg font-semibold text-blue-800 mb-3 flex items-center">
+                        <i data-lucide="${icon}" class="mr-2 text-blue-700"></i>
+                        Colisión con ${name}
+                    </h3>
+                    <div class="space-y-1">
+                        ${resultsHTML}
+                    </div>
+                </div>
+            `;
+        }
+        
+        // --- Función para obtener color según el porcentaje ---
+        function getSurvivalColor(percentage) {
+            if (percentage < 30) {
+                return '#ef4444'; // red-500
+            } else if (percentage < 70) {
+                return '#f59e0b'; // amber-500
+            } else {
+                return '#22c55e'; // green-500
+            }
+        }
+
+        // --- Manejadores del Modal (Sin cambios) ---
+        chatButton.addEventListener('click', () => {
+            chatModal.classList.remove('hidden');
+        });
+
+        closeModal.addEventListener('click', () => {
+            chatModal.classList.add('hidden');
+        });
+        
+        chatModal.addEventListener('click', (e) => {
+            if (e.target === chatModal) {
+                chatModal.classList.add('hidden');
+            }
+        });
+
+    </script>
+</body>
+</html>
+
